@@ -11,6 +11,7 @@ public class LogFilter extends AbstractFilter {
 
         for (String keyword : ConsoleFilterMod.filterKeyword) {
             if (message.contains(keyword)) {
+                AuditLogger.record(event, keyword);
                 return Result.DENY;
             }
         }

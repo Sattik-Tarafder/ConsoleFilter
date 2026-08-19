@@ -3,7 +3,8 @@
 	"package": "com.example.consolefilter.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
-      "MinecraftServerMixin"
+		"MinecraftServerMixin",
+		"CommandManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

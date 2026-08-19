@@ -177,6 +177,10 @@ tasks.named('jar', Jar).configure {
             'Implementation-Vendor'   : mod_authors
         ])
     }
+    from(project.projectDir) {
+        include "LICENSE"
+        rename { "${it}_${mod_id}" }
+    }
 }
 
 // Example configuration to allow publishing using the maven-publish plugin

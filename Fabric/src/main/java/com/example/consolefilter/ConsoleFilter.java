@@ -1,39 +1,35 @@
 package com.example.consolefilter;
 
 import net.fabricmc.api.ModInitializer;
-
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ConsoleFilter implements ModInitializer {
 	public static final String MOD_ID = "consolefilter";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	public static List<String> filterKeyword = new ArrayList<>();
-
+	public static final List<String> filterKeyword = new CopyOnWriteArrayList<>();
+	public static volatile boolean saveFilteredLogs = true;
 
 	@Override
 	public void onInitialize() {
 		LOGGER.info("ConsoleFilter Mod initialized");
 		loadConfig();
-
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-			ConsoleFilterCommand.register(dispatcher);
-		});
 	}
 
-	public static void loadConfig() {
+	public static synchronized void loadConfig() {
 		Path configPath = Path.of("config", "consolefilter", "filter_config.txt");
 
 		List<String> defaultConfig = Arrays.asList(
+				"# Save filtered logs to logs/filtered.log (true/false)",
+				"SaveFilteredLogs = true",
 				"# Add the keywords you want to filter separated by commas",
 				"Filters = [fell from a high place, drowned]"
 		);
@@ -52,7 +48,13 @@ public class ConsoleFilter implements ModInitializer {
 			for (String line : lines) {
 				line = line.trim();
 
-				if (line.startsWith("Filters")) {
+				if (line.startsWith("SaveFilteredLogs")) {
+					int eq = line.indexOf('=');
+					if (eq != -1) {
+						String val = line.substring(eq + 1).trim();
+						saveFilteredLogs = Boolean.parseBoolean(val);
+					}
+				} else if (line.startsWith("Filters")) {
 					int start = line.indexOf('[');
 					int end = line.indexOf(']');
 
@@ -62,28 +64,94 @@ public class ConsoleFilter implements ModInitializer {
 						filterKeyword.clear();
 
 						for (String keyword : keywords) {
-							filterKeyword.add(keyword.trim());
+							String trimmed = keyword.trim();
+							if (!trimmed.isEmpty()) {
+								filterKeyword.add(trimmed);
+							}
 						}
 						filterLoaded = true;
-                        LOGGER.info("Filters loaded from config: {}", filterKeyword);
+						LOGGER.info("Filters loaded from config: {}", filterKeyword);
 					} else {
 						LOGGER.warn("'Filters' line malformed. Resetting config...");
 					}
-					break;
 				}
 			}
 
 			if (!filterLoaded) {
-				Files.write(configPath, defaultConfig);
-
+				saveFilteredLogs = true;
 				filterKeyword.clear();
 				filterKeyword.addAll(defaultFilters);
-                LOGGER.info("Config reset. Default filters applied: {}", filterKeyword);
+				saveConfig();
+				LOGGER.info("Config reset. Default filters applied: {}", filterKeyword);
 			}
 
 		} catch (IOException e) {
-			LOGGER.error("Failed to create config file", e);
+			LOGGER.error("Failed to read/create config file", e);
 		}
 	}
 
+	public static synchronized void saveConfig() {
+		Path configPath = Path.of("config", "consolefilter", "filter_config.txt");
+		List<String> lines = Arrays.asList(
+				"# Save filtered logs to logs/filtered.log (true/false)",
+				"SaveFilteredLogs = " + saveFilteredLogs,
+				"# Add the keywords you want to filter separated by commas",
+				"Filters = [" + String.join(", ", filterKeyword) + "]"
+		);
+
+		try {
+			if (configPath.getParent() != null && !Files.exists(configPath.getParent())) {
+				Files.createDirectories(configPath.getParent());
+			}
+			Files.write(configPath, lines);
+			LOGGER.info("Filters saved to config: {} (saveFilteredLogs={})", filterKeyword, saveFilteredLogs);
+		} catch (IOException e) {
+			LOGGER.error("Failed to save config file", e);
+		}
+	}
+
+	public static void setSaveFilteredLogs(boolean enabled) {
+		saveFilteredLogs = enabled;
+		saveConfig();
+	}
+
+	public static boolean addFilter(String keyword) {
+		if (keyword == null || keyword.isBlank()) {
+			return false;
+		}
+		String trimmed = keyword.trim();
+		if (!filterKeyword.contains(trimmed)) {
+			filterKeyword.add(trimmed);
+			saveConfig();
+			return true;
+		}
+		return false;
+	}
+
+	public static boolean removeFilter(String keyword) {
+		if (keyword == null) {
+			return false;
+		}
+		String trimmed = keyword.trim();
+		boolean removed = filterKeyword.remove(trimmed);
+		if (removed) {
+			saveConfig();
+		}
+		return removed;
+	}
+
+	public static void clearFilters() {
+		filterKeyword.clear();
+		saveConfig();
+	}
+
+	public static String testFilter(String message) {
+		if (message == null) return null;
+		for (String keyword : filterKeyword) {
+			if (message.contains(keyword)) {
+				return keyword;
+			}
+		}
+		return null;
+	}
 }

@@ -1,0 +1,41 @@
+# Gradle & Build Artifacts
+.gradle/
+**/build/
+**/run/
+**/run-*/
+**/.fabric/
+**/.cache/
+**/bin/
+**/out/
+
+# Keep gradle-wrapper.jar if *.jar is ignored
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE & Editor Files
+.idea/
+**/.idea/
+*.iml
+*.ipr
+*.iws
+*.launch
+.vscode/
+.eclipse/
+**/.eclipse/
+.settings/
+.project
+.classpath
+
+# Logs & Crash Dumps
+*.log
+hs_err_pid*
+replay_pid*
+**/crash-reports/
+
+# OS Generated Files
+.DS_Store
+Thumbs.db
+
+# Publishing & Releases
+CurseForge/
+Modrinth/
+Releases/
